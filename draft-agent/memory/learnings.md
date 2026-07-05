@@ -18,7 +18,12 @@ file FIRST at the start of every draft session.
 
 ## Strategy
 
-- (empty — populated by mock results)
+- 2026-07-05: Initial research done → see `strategy-2026.md`. Board in
+  `data/rankings.csv` is a PRELIMINARY 52-row target/fade sheet, not a full
+  draft-order board. Rows marked "verify" need confirmation (WebFetch was
+  blocked; some team assignments come from search summaries of variable
+  quality). Build the full 200-row board from the NFL draft room's own
+  player list + ADP during the first mock — that's ground truth.
 
 ## Open questions for the user
 

@@ -1,2 +1,53 @@
 rank,player,pos,team,tier,note
-1,PLACEHOLDER — regenerate before first mock,RB,---,1,Board is built from live 2026 ADP + news once league settings are known
+1,Bijan Robinson,RB,ATL,1,consensus 1.01
+2,Ja'Marr Chase,WR,CIN,1,
+3,Jahmyr Gibbs,RB,DET,1,
+4,Puka Nacua,WR,LAR,1,WR1 per Field Yates
+5,Jonathan Taylor,RB,IND,1,
+6,Jaxon Smith-Njigba,WR,SEA,1,
+7,Amon-Ra St. Brown,WR,DET,1,
+8,James Cook,RB,BUF,2,ADP ~9
+9,De'Von Achane,RB,MIA,2,FADE flag: efficiency regression risk
+10,Justin Jefferson,WR,MIN,2,2025 down year still R1 ADP
+11,Christian McCaffrey,RB,SF,2,FADE flag: age 30 + 448 touches
+12,Ashton Jeanty,RB,LV,2,ADP ~12
+13,CeeDee Lamb,WR,DAL,2,
+14,Saquon Barkley,RB,PHI,2,ADP ~14
+15,Derrick Henry,RB,BAL,2,
+16,Josh Jacobs,RB,GB,2,
+17,Chase Brown,RB,CIN,2,
+18,Trey McBride,TE,ARI,2,TE1 - first TE off boards mid-R2
+19,Brock Bowers,TE,LV,2,TE2 - elite tier ends here
+20,Tee Higgins,WR,CIN,3,
+21,Mike Evans,WR,TB,3,
+22,George Pickens,WR,DAL,3,verify team in mocks
+23,Stefon Diggs,WR,NE,3,verify team in mocks
+24,Malik Nabers,WR,NYG,3,July faller per FTN - buy the dip if injury-cleared
+25,A.J. Brown,WR,PHI,3,July riser per FTN
+26,Courtland Sutton,WR,DEN,3,
+27,Chris Godwin,WR,TB,3,
+28,Emeka Egbuka,WR,TB,3,
+29,Luther Burden III,WR,CHI,3,
+30,Josh Allen,QB,BUF,3,QB1 - 6 straight top-4 PPG; take only at discount
+31,Drake Maye,QB,NE,4,QB2 in 2025 PPG
+32,Jayden Daniels,QB,WAS,4,bounce-back
+33,Lamar Jackson,QB,BAL,4,health rebound bet
+34,Kyren Williams,RB,LAR,4,RB2 splitting risk noted
+35,Bucky Irving,RB,TB,4,1A but Gainwell eats
+36,Javonte Williams,RB,DAL,4,FADE flag: priced past 2025 luck
+37,Zay Flowers,WR,BAL,4,FADE flag: TD-starved profile
+38,Rashee Rice,WR,KC,4,FADE flag: 12 of last 37 games
+39,Chuba Hubbard,RB,CAR,5,VALUE: ADP ~98 with early-season volume
+40,Josh Downs,WR,IND,5,VALUE: Pittman's 111 targets vacated
+41,Bhayshul Tuten,RB,JAX,5,BREAKOUT: lead back post-Etienne
+42,Kenneth Gainwell,RB,TB,5,SLEEPER: coach-confirmed 1B role
+43,Justin Herbert,QB,LAC,5,VALUE R7-8: McDaniel calling plays
+44,Daniel Jones,QB,IND,5,huge 2025 - check August price; verify team
+45,Carnell Tate,WR,TEN,5,rookie WR1 by capital; FADE at WR2 price
+46,Jordyn Tyson,WR,NO,6,rookie - immediate 3-wide role
+47,Love,RB,ARI,6,rookie #3 overall; Allgeier vultures TDs; verify first name
+48,Jadarian Price,RB,SEA,6,rookie - clearest runway of the class
+49,Isaiah Likely,TE,BAL,6,TE punt target; verify team
+50,Brenton Strange,TE,JAX,6,TE punt target - PFN "league altering"
+51,Colston Loveland,TE,CHI,6,FADE at R3 price; fine at R8+
+52,Caleb Williams,QB,CHI,7,FADE flag: perception > reliability
