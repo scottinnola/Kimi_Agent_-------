@@ -1,0 +1,489 @@
+// Tegridy Air CRM — data model
+// Field-service CRM for an HVAC company: customers, locations, equipment,
+// jobs, scheduling, estimates, invoicing, payments, price book, memberships.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- People & access ----------
+
+enum UserRole {
+  OWNER
+  ADMIN
+  DISPATCHER
+  TECHNICIAN
+  OFFICE
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  phone     String?
+  role      UserRole @default(TECHNICIAN)
+  color     String   @default("#2563eb") // calendar color
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  assignedJobs JobAssignment[]
+  activities   Activity[]
+  createdJobs  Job[]           @relation("JobCreatedBy")
+  estimates    Estimate[]      @relation("EstimateCreatedBy")
+}
+
+// ---------- Customers ----------
+
+enum CustomerType {
+  RESIDENTIAL
+  COMMERCIAL
+  PROPERTY_MANAGER
+}
+
+enum LeadSource {
+  REFERRAL
+  GOOGLE
+  WEBSITE
+  FACEBOOK
+  YARD_SIGN
+  REPEAT
+  HOUSECALL_PRO_IMPORT
+  OTHER
+}
+
+model Customer {
+  id           String       @id @default(cuid())
+  type         CustomerType @default(RESIDENTIAL)
+  firstName    String
+  lastName     String
+  companyName  String?
+  email        String?
+  phone        String?
+  altPhone     String?
+  leadSource   LeadSource   @default(OTHER)
+  notes        String?
+  tags         String[]     @default([])
+  doNotService Boolean      @default(false)
+  // Housecall Pro migration: keep the original id so imports are idempotent
+  externalId   String?      @unique
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  locations         ServiceLocation[]
+  jobs              Job[]
+  estimates         Estimate[]
+  invoices          Invoice[]
+  serviceAgreements ServiceAgreement[]
+  activities        Activity[]
+
+  @@index([lastName, firstName])
+  @@index([phone])
+  @@index([email])
+}
+
+model ServiceLocation {
+  id          String   @id @default(cuid())
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  label       String   @default("Home")
+  street      String
+  street2     String?
+  city        String
+  state       String
+  zip         String
+  gateCode    String?
+  accessNotes String?
+  isPrimary   Boolean  @default(false)
+  lat         Float?
+  lng         Float?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  equipment Equipment[]
+  jobs      Job[]
+  estimates Estimate[]
+
+  @@index([customerId])
+}
+
+// ---------- Equipment on site ----------
+
+enum EquipmentType {
+  AIR_CONDITIONER
+  HEAT_PUMP
+  FURNACE
+  AIR_HANDLER
+  MINI_SPLIT
+  PACKAGE_UNIT
+  BOILER
+  WATER_HEATER
+  THERMOSTAT
+  IAQ
+  OTHER
+}
+
+model Equipment {
+  id            String          @id @default(cuid())
+  locationId    String
+  location      ServiceLocation @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  type          EquipmentType
+  brand         String?
+  model         String?
+  serial        String?
+  tonnage       Float?
+  seer          Float?
+  btu           Int?
+  refrigerant   String?
+  fuelType      String?
+  installedOn   DateTime?
+  installedByUs Boolean         @default(false)
+  warrantyParts DateTime?
+  warrantyLabor DateTime?
+  filterSize    String?
+  notes         String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  jobs Job[]
+
+  @@index([locationId])
+}
+
+// ---------- Jobs & scheduling ----------
+
+enum JobType {
+  SERVICE_CALL
+  MAINTENANCE
+  INSTALL
+  ESTIMATE_VISIT
+  WARRANTY
+  CALLBACK
+  EMERGENCY
+}
+
+enum JobStatus {
+  UNSCHEDULED
+  SCHEDULED
+  EN_ROUTE
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELED
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  EMERGENCY
+}
+
+model Job {
+  id                   String          @id @default(cuid())
+  number               Int             @unique @default(autoincrement())
+  customerId           String
+  customer             Customer        @relation(fields: [customerId], references: [id])
+  locationId           String
+  location             ServiceLocation @relation(fields: [locationId], references: [id])
+  equipmentId          String?
+  equipment            Equipment?      @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
+  type                 JobType         @default(SERVICE_CALL)
+  status               JobStatus       @default(UNSCHEDULED)
+  priority             Priority        @default(NORMAL)
+  title                String
+  description          String?
+  // Scheduling window
+  scheduledStart       DateTime?
+  scheduledEnd         DateTime?
+  arrivalWindowMinutes Int             @default(120)
+  // Actual times, driven by the tech app
+  enRouteAt            DateTime?
+  startedAt            DateTime?
+  completedAt          DateTime?
+  techNotes            String?
+  internalNotes        String?
+  createdById          String?
+  createdBy            User?           @relation("JobCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  externalId           String?         @unique
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  assignments JobAssignment[]
+  lineItems   JobLineItem[]
+  estimates   Estimate[]
+  invoices    Invoice[]
+  activities  Activity[]
+
+  @@index([status, scheduledStart])
+  @@index([customerId])
+}
+
+model JobAssignment {
+  jobId  String
+  job    Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  userId String
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isLead Boolean @default(false)
+
+  @@id([jobId, userId])
+  @@index([userId])
+}
+
+model JobLineItem {
+  id              String         @id @default(cuid())
+  jobId           String
+  job             Job            @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  priceBookItemId String?
+  priceBookItem   PriceBookItem? @relation(fields: [priceBookItemId], references: [id], onDelete: SetNull)
+  name            String
+  description     String?
+  quantity        Decimal        @default(1) @db.Decimal(10, 2)
+  unitPriceCents  Int
+  unitCostCents   Int            @default(0)
+  taxable         Boolean        @default(true)
+  sortOrder       Int            @default(0)
+
+  @@index([jobId])
+}
+
+// ---------- Price book ----------
+
+enum PriceBookCategory {
+  DIAGNOSTIC
+  REPAIR
+  MAINTENANCE
+  INSTALL
+  PART
+  MATERIAL
+  IAQ
+  MEMBERSHIP
+  FEE
+}
+
+model PriceBookItem {
+  id               String            @id @default(cuid())
+  sku              String?           @unique
+  name             String
+  description      String?
+  category         PriceBookCategory
+  unitPriceCents   Int
+  unitCostCents    Int               @default(0)
+  taxable          Boolean           @default(true)
+  isActive         Boolean           @default(true)
+  // membership pricing (e.g. 15% off repairs for members)
+  memberPriceCents Int?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  jobLineItems      JobLineItem[]
+  estimateLineItems EstimateLineItem[]
+  invoiceLineItems  InvoiceLineItem[]
+
+  @@index([category, isActive])
+}
+
+// ---------- Estimates (good / better / best options) ----------
+
+enum EstimateStatus {
+  DRAFT
+  SENT
+  VIEWED
+  APPROVED
+  DECLINED
+  EXPIRED
+  CONVERTED
+}
+
+model Estimate {
+  id               String          @id @default(cuid())
+  number           Int             @unique @default(autoincrement())
+  customerId       String
+  customer         Customer        @relation(fields: [customerId], references: [id])
+  locationId       String
+  location         ServiceLocation @relation(fields: [locationId], references: [id])
+  jobId            String?
+  job              Job?            @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  status           EstimateStatus  @default(DRAFT)
+  title            String
+  message          String?
+  shareToken       String          @unique @default(cuid())
+  expiresAt        DateTime?
+  sentAt           DateTime?
+  viewedAt         DateTime?
+  approvedAt       DateTime?
+  approvedOptionId String?
+  createdById      String?
+  createdBy        User?           @relation("EstimateCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  externalId       String?         @unique
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  options EstimateOption[]
+
+  @@index([customerId])
+  @@index([status])
+}
+
+model EstimateOption {
+  id            String   @id @default(cuid())
+  estimateId    String
+  estimate      Estimate @relation(fields: [estimateId], references: [id], onDelete: Cascade)
+  name          String // "Good", "Better", "Best"
+  description   String?
+  isRecommended Boolean  @default(false)
+  sortOrder     Int      @default(0)
+
+  lineItems EstimateLineItem[]
+}
+
+model EstimateLineItem {
+  id              String         @id @default(cuid())
+  optionId        String
+  option          EstimateOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  priceBookItemId String?
+  priceBookItem   PriceBookItem? @relation(fields: [priceBookItemId], references: [id], onDelete: SetNull)
+  name            String
+  description     String?
+  quantity        Decimal        @default(1) @db.Decimal(10, 2)
+  unitPriceCents  Int
+  unitCostCents   Int            @default(0)
+  taxable         Boolean        @default(true)
+  sortOrder       Int            @default(0)
+}
+
+// ---------- Invoices & payments ----------
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  VOID
+}
+
+model Invoice {
+  id            String        @id @default(cuid())
+  number        Int           @unique @default(autoincrement())
+  customerId    String
+  customer      Customer      @relation(fields: [customerId], references: [id])
+  jobId         String?
+  job           Job?          @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  status        InvoiceStatus @default(DRAFT)
+  issuedAt      DateTime      @default(now())
+  dueAt         DateTime?
+  taxRateBps    Int           @default(0) // basis points, e.g. 825 = 8.25%
+  discountCents Int           @default(0)
+  notes         String?
+  shareToken    String        @unique @default(cuid())
+  externalId    String?       @unique
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  lineItems InvoiceLineItem[]
+  payments  Payment[]
+
+  @@index([customerId])
+  @@index([status, dueAt])
+}
+
+model InvoiceLineItem {
+  id              String         @id @default(cuid())
+  invoiceId       String
+  invoice         Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  priceBookItemId String?
+  priceBookItem   PriceBookItem? @relation(fields: [priceBookItemId], references: [id], onDelete: SetNull)
+  name            String
+  description     String?
+  quantity        Decimal        @default(1) @db.Decimal(10, 2)
+  unitPriceCents  Int
+  unitCostCents   Int            @default(0)
+  taxable         Boolean        @default(true)
+  sortOrder       Int            @default(0)
+}
+
+enum PaymentMethod {
+  CARD
+  ACH
+  CASH
+  CHECK
+  FINANCING
+  OTHER
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amountCents Int
+  method      PaymentMethod
+  reference   String? // check #, processor id
+  receivedAt  DateTime      @default(now())
+  notes       String?
+  createdAt   DateTime      @default(now())
+
+  @@index([invoiceId])
+}
+
+// ---------- Service agreements / memberships ----------
+
+enum AgreementStatus {
+  ACTIVE
+  PAUSED
+  EXPIRED
+  CANCELED
+}
+
+model ServiceAgreement {
+  id            String          @id @default(cuid())
+  customerId    String
+  customer      Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  planName      String // e.g. "Tegridy Comfort Club"
+  status        AgreementStatus @default(ACTIVE)
+  visitsPerYear Int             @default(2)
+  priceCents    Int
+  billingPeriod String          @default("ANNUAL") // ANNUAL | MONTHLY
+  startsOn      DateTime
+  endsOn        DateTime
+  nextVisitDue  DateTime?
+  discountPct   Int             @default(15)
+  notes         String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([customerId])
+  @@index([status, nextVisitDue])
+}
+
+// ---------- Activity / audit trail ----------
+
+enum ActivityType {
+  NOTE
+  CALL
+  SMS
+  EMAIL
+  STATUS_CHANGE
+  SYSTEM
+}
+
+model Activity {
+  id         String       @id @default(cuid())
+  type       ActivityType @default(NOTE)
+  body       String
+  customerId String?
+  customer   Customer?    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  jobId      String?
+  job        Job?         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  userId     String?
+  user       User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt  DateTime     @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([jobId, createdAt])
+}
