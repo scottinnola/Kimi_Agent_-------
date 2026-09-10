@@ -1,36 +1,90 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tegridy Air CRM
 
-## Getting Started
+The field-service CRM for **Tegridy Air**, built to replace Housecall Pro. One system for the
+office and the trucks: customers, service locations, equipment history, scheduling and dispatch,
+good/better/best estimates, invoicing, payments, memberships, and the price book.
 
-First, run the development server:
+## Stack
+
+| Layer | Choice |
+| --- | --- |
+| App | Next.js 16 (App Router, Server Components, Server Actions), React 19, TypeScript |
+| UI | Tailwind CSS 4, shadcn/ui (Base UI), lucide icons |
+| Data | PostgreSQL 16, Prisma 7 (`@prisma/adapter-pg`) |
+| Validation | zod |
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# 1. Postgres (skip if you already run one locally)
+docker compose up -d
+
+# 2. Env
+cp .env.example .env          # DATABASE_URL + TZ
+
+# 3. Install, migrate, seed
+npm install
+npx prisma migrate dev
+npx prisma db seed            # demo team, customers, jobs, estimates, invoices
+
+# 4. Run
+npm run dev                   # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Useful commands:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run lint                  # eslint
+npx tsc --noEmit              # type check
+npm run build                 # production build
+npx prisma studio             # browse the database
+npx prisma migrate dev --name <change>   # after editing prisma/schema.prisma
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## What's in the box (v0.1 foundation)
 
-## Learn More
+- **Dashboard** — jobs today, revenue this month, outstanding A/R, estimate pipeline, member visits due, today's run sheet, recent activity.
+- **Schedule** — day board by technician, unassigned column, unscheduled backlog, prev/next day.
+- **Jobs** — list with status filters, create form (customer → location, type, priority, time, crew), detail page with one-click status flow (scheduled → en route → in progress → complete), line items, timeline, activity.
+- **Customers** — search, create (contact + primary service address), detail with locations, equipment, memberships, lifetime revenue and balance, tabs for jobs / estimates / invoices / activity, log notes and calls.
+- **Estimates** — list with price range and status, detail with Good / Better / Best option cards, internal cost and margin.
+- **Invoices** — open/paid/draft filters with overdue highlighting, detail with totals and tax, record payments (card, ACH, cash, check, financing).
+- **Price book** — flat-rate items by category with member pricing, cost and margin.
+- **Settings** — team roster and the cutover roadmap.
 
-To learn more about Next.js, take a look at the following resources:
+## Data model
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+`prisma/schema.prisma` is the source of truth. Key entities:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+User ─┬─ JobAssignment ─ Job ─┬─ JobLineItem ─ PriceBookItem
+      └─ Activity            ├─ Estimate ─ EstimateOption ─ EstimateLineItem
+                             └─ Invoice ─┬─ InvoiceLineItem
+Customer ─┬─ ServiceLocation ─ Equipment └─ Payment
+          ├─ ServiceAgreement (memberships)
+          └─ Activity (notes, calls, texts, status changes)
+```
 
-## Deploy on Vercel
+Money is stored in integer cents. Tax rates are basis points. Every record that came from
+Housecall Pro keeps its original id in `externalId` so imports are idempotent.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Roadmap to the Housecall Pro cutover
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. **Auth + roles** — login, owner/admin/dispatcher/tech/office permissions.
+2. **Housecall Pro import** — CSV importers for customers, addresses, jobs, invoices, and price book.
+3. **Customer-facing pages** — shareable estimate approval and invoice pay links (Stripe).
+4. **Messaging** — appointment confirmations, reminders, on-my-way texts, review requests (Twilio).
+5. **Tech mobile view** — today's route, checklists, photos, on-site line items, signature capture.
+6. **Online booking** — website widget that drops requests into the unscheduled list.
+7. **Reporting** — revenue by tech/type, close rate, membership renewals, A/R aging.
+8. **QuickBooks sync**.
+
+## Project layout
+
+```
+prisma/            schema, migrations, seed
+src/app/           routes (dashboard, schedule, jobs, customers, estimates, invoices, price-book, settings)
+src/components/    app shell + shared UI (shadcn in components/ui)
+src/lib/           db client, money math, formatting helpers
+src/generated/     Prisma client (generated, not committed)
+```
